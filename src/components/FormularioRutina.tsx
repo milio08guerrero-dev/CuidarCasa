@@ -1,13 +1,11 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { PlusCircle } from 'lucide-react-native';
+import React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { PlusCircle } from 'lucide-react-native';
 import { RutinaFormValues, rutinaSchema } from '../utils/esquemaRutina';
 
-interface Props {
-  onAgregar: (datos: RutinaFormValues) => void;
-}
-
+interface Props { onAgregar: (datos: RutinaFormValues) => void; }
 const FRANJAS: RutinaFormValues['franja'][] = ['Mañana', 'Tarde', 'Noche'];
 const PRIORIDADES: RutinaFormValues['prioridad'][] = ['Alta', 'Media', 'Baja'];
 
@@ -23,84 +21,56 @@ export function FormularioRutina({ onAgregar }: Props) {
   };
 
   return (
-    <View className="bg-white rounded-2xl p-4 mb-4 border border-slate-200">
-      <Text className="text-slate-800 font-bold text-base mb-3">Nueva Rutina o Cuidado</Text>
+    <View style={s.card}>
+      <Text style={s.heading}>Nueva Rutina o Cuidado</Text>
+      <Controller control={control} name="paciente" render={({ field: { onChange, value } }) => (
+        <TextInput style={s.input} placeholder="Nombre del familiar (ej. Abuela Rosa)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
+      )} />
+      {errors.paciente && <Text style={s.err}>{errors.paciente.message}</Text>}
 
-      <Controller
-        control={control}
-        name="paciente"
-        render={({ field: { onChange, value } }) => (
-          <TextInput
-            className="bg-slate-50 border border-slate-300 rounded-xl px-3 h-11 text-slate-900 mb-1"
-            placeholder="Nombre del familiar (ej. Abuela Rosa)"
-            placeholderTextColor="#94A3B8"
-            value={value ?? ''}
-            onChangeText={onChange}
-          />
-        )}
-      />
-      {errors.paciente && <Text className="text-red-600 text-xs mb-2">{errors.paciente.message}</Text>}
+      <Controller control={control} name="actividad" render={({ field: { onChange, value } }) => (
+        <TextInput style={[s.input, { marginTop: 8 }]} placeholder="Actividad (ej. Hidratación, control, paseo)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
+      )} />
+      {errors.actividad && <Text style={s.err}>{errors.actividad.message}</Text>}
 
-      <Controller
-        control={control}
-        name="actividad"
-        render={({ field: { onChange, value } }) => (
-          <TextInput
-            className="bg-slate-50 border border-slate-300 rounded-xl px-3 h-11 text-slate-900 mt-2 mb-1"
-            placeholder="Actividad (ej. Hidratación, control, paseo)"
-            placeholderTextColor="#94A3B8"
-            value={value ?? ''}
-            onChangeText={onChange}
-          />
-        )}
-      />
-      {errors.actividad && <Text className="text-red-600 text-xs mb-2">{errors.actividad.message}</Text>}
+      <Text style={s.label}>Franja horaria</Text>
+      <Controller control={control} name="franja" render={({ field: { onChange, value } }) => (
+        <View style={s.row}>{FRANJAS.map((f) => (
+          <TouchableOpacity key={f} onPress={() => onChange(f)} style={[s.chip, value === f && s.chipTeal]}>
+            <Text style={[s.chipText, value === f && s.chipTextActive]}>{f}</Text>
+          </TouchableOpacity>
+        ))}</View>
+      )} />
 
-      <Text className="text-xs font-bold text-slate-500 mt-2 mb-1">Franja horaria</Text>
-      <Controller
-        control={control}
-        name="franja"
-        render={({ field: { onChange, value } }) => (
-          <View className="flex-row gap-2 mb-2">
-            {FRANJAS.map((f) => (
-              <TouchableOpacity
-                key={f}
-                onPress={() => onChange(f)}
-                className={`flex-1 py-2 rounded-xl border items-center ${value === f ? 'bg-teal-600 border-teal-600' : 'bg-slate-50 border-slate-300'}`}
-              >
-                <Text className={`text-xs font-bold ${value === f ? 'text-white' : 'text-slate-700'}`}>{f}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      />
+      <Text style={s.label}>Prioridad</Text>
+      <Controller control={control} name="prioridad" render={({ field: { onChange, value } }) => (
+        <View style={[s.row, { marginBottom: 12 }]}>{PRIORIDADES.map((p) => (
+          <TouchableOpacity key={p} onPress={() => onChange(p)} style={[s.chip, value === p && s.chipDark]}>
+            <Text style={[s.chipText, value === p && s.chipTextActive]}>{p}</Text>
+          </TouchableOpacity>
+        ))}</View>
+      )} />
 
-      <Text className="text-xs font-bold text-slate-500 mb-1">Prioridad</Text>
-      <Controller
-        control={control}
-        name="prioridad"
-        render={({ field: { onChange, value } }) => (
-          <View className="flex-row gap-2 mb-3">
-            {PRIORIDADES.map((p) => (
-              <TouchableOpacity
-                key={p}
-                onPress={() => onChange(p)}
-                className={`flex-1 py-2 rounded-xl border items-center ${value === p ? 'bg-slate-800 border-slate-800' : 'bg-slate-50 border-slate-300'}`}
-              >
-                <Text className={`text-xs font-bold ${value === p ? 'text-white' : 'text-slate-700'}`}>{p}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      />
-
-      <TouchableOpacity
-        onPress={handleSubmit(enviar)}
-        className="bg-teal-600 py-3 rounded-xl flex-row items-center justify-center gap-2"
-      >
+      <TouchableOpacity onPress={() => handleSubmit(enviar)()} style={s.submit}>
         <PlusCircle size={18} color="#FFFFFF" />
-        <Text className="text-white font-bold text-sm">Agregar al Cronograma</Text>
+        <Text style={s.submitText}>Agregar al Cronograma</Text>
       </TouchableOpacity>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: '#E2E8F0' },
+  heading: { color: '#1E293B', fontWeight: '700', fontSize: 16, marginBottom: 12 },
+  input: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, paddingHorizontal: 12, height: 44, color: '#0F172A' },
+  err: { color: '#DC2626', fontSize: 12, marginTop: 4 },
+  label: { fontSize: 12, fontWeight: '700', color: '#64748B', marginTop: 10, marginBottom: 6 },
+  row: { flexDirection: 'row', gap: 8 },
+  chip: { flex: 1, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', alignItems: 'center' },
+  chipTeal: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  chipDark: { backgroundColor: '#1E293B', borderColor: '#1E293B' },
+  chipText: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  chipTextActive: { color: '#FFFFFF' },
+  submit: { backgroundColor: '#0D9488', paddingVertical: 12, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  submitText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+});

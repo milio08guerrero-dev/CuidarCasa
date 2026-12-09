@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { HeartHandshake, Sparkles } from 'lucide-react-native';
 
 interface Props {
@@ -11,39 +11,43 @@ interface Props {
 
 export function HeaderCuidado({ total, pendientes, cargando, onOptimizar }: Props) {
   return (
-    <View className="bg-teal-700 rounded-3xl p-5 mb-4 shadow-sm">
-      <View className="flex-row items-center justify-between mb-2">
-        <View className="flex-row items-center gap-2">
+    <View style={s.card}>
+      <View style={s.topRow}>
+        <View style={s.brandRow}>
           <HeartHandshake size={26} color="#CCFBF1" />
-          <Text className="text-white text-2xl font-extrabold">CuidarEnCasa</Text>
+          <Text style={s.title}>CuidarEnCasa</Text>
         </View>
-        <View className="bg-teal-800 px-3 py-1 rounded-full">
-          <Text className="text-teal-100 text-xs font-bold">
-            {pendientes}/{total} pendientes
-          </Text>
+        <View style={s.badge}>
+          <Text style={s.badgeText}>{pendientes}/{total} pendientes</Text>
         </View>
       </View>
 
-      <Text className="text-teal-100 text-xs mb-4">
+      <Text style={s.subtitle}>
         Organizador inteligente de rutinas y prevención de sobrecarga para cuidadores
       </Text>
 
-      <TouchableOpacity
-        onPress={onOptimizar}
-        disabled={cargando}
-        className="bg-amber-400 py-3 px-4 rounded-2xl flex-row items-center justify-center gap-2"
-      >
+      <TouchableOpacity onPress={onOptimizar} disabled={cargando} style={s.btn}>
         {cargando ? (
           <ActivityIndicator color="#0F172A" />
         ) : (
           <>
             <Sparkles size={18} color="#0F172A" />
-            <Text className="text-slate-900 font-extrabold text-sm">
-              Organizar Día y Prevenir Sobrecarga con IA
-            </Text>
+            <Text style={s.btnText}>Organizar Día y Prevenir Sobrecarga con IA</Text>
           </>
         )}
       </TouchableOpacity>
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  card: { backgroundColor: '#0F766E', borderRadius: 24, padding: 20, marginBottom: 16 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
+  badge: { backgroundColor: '#115E59', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 99 },
+  badgeText: { color: '#CCFBF1', fontSize: 12, fontWeight: '700' },
+  subtitle: { color: '#CCFBF1', fontSize: 12, marginBottom: 16 },
+  btn: { backgroundColor: '#FBBF24', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  btnText: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
+});

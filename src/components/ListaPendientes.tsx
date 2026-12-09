@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CheckCircle2, Circle, Trash2 } from 'lucide-react-native';
 import { TareaCuidado } from '../utils/esquemaRutina';
 
@@ -12,41 +12,30 @@ interface Props {
 export function ListaPendientes({ tareas, onToggle, onDelete }: Props) {
   if (tareas.length === 0) {
     return (
-      <View className="bg-white rounded-2xl p-5 border border-slate-200 items-center">
-        <Text className="text-slate-500 text-sm">No hay rutinas registradas hoy.</Text>
+      <View style={s.empty}>
+        <Text style={s.emptyText}>No hay rutinas registradas hoy.</Text>
       </View>
     );
   }
 
   return (
-    <View className="gap-2">
+    <View style={s.list}>
       {tareas.map((t) => (
-        <View
-          key={t.id}
-          className={`bg-white rounded-2xl p-3.5 border flex-row items-center justify-between ${
-            t.completada ? 'border-emerald-200 opacity-70' : 'border-slate-200'
-          }`}
-        >
-          <TouchableOpacity
-            onPress={() => onToggle(t.id)}
-            className="flex-row items-center gap-3 flex-1"
-          >
+        <View key={t.id} style={[s.card, t.completada && s.cardDone]}>
+          <TouchableOpacity onPress={() => onToggle(t.id)} style={s.left}>
             {t.completada ? (
               <CheckCircle2 size={22} color="#10B981" />
             ) : (
               <Circle size={22} color="#64748B" />
             )}
-            <View className="flex-1">
-              <Text className={`font-bold text-sm ${t.completada ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                {t.actividad}
-              </Text>
-              <Text className="text-xs text-slate-500">
+            <View style={{ flex: 1 }}>
+              <Text style={[s.title, t.completada && s.titleDone]}>{t.actividad}</Text>
+              <Text style={s.meta}>
                 {t.paciente} • {t.franja} • Prioridad {t.prioridad}
               </Text>
             </View>
           </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => onDelete(t.id)} className="p-2">
+          <TouchableOpacity onPress={() => onDelete(t.id)} style={{ padding: 8 }}>
             <Trash2 size={17} color="#EF4444" />
           </TouchableOpacity>
         </View>
@@ -54,3 +43,31 @@ export function ListaPendientes({ tareas, onToggle, onDelete }: Props) {
     </View>
   );
 }
+
+const s = StyleSheet.create({
+  empty: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+  },
+  emptyText: { color: '#64748B', fontSize: 14 },
+  list: { gap: 8 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  cardDone: { borderColor: '#A7F3D0', opacity: 0.7 },
+  left: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  title: { fontWeight: '700', fontSize: 14, color: '#1E293B' },
+  titleDone: { textDecorationLine: 'line-through', color: '#94A3B8' },
+  meta: { fontSize: 12, color: '#64748B', marginTop: 2 },
+});

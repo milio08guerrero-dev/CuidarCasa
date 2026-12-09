@@ -1,56 +1,15 @@
-# Welcome to your Expo app 👋
+# CuidarEnCasa
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+## Ficha del proyecto
+- **Nombre de la app:** CuidarEnCasa
+- **Integrantes:** [Nombre del integrante 1], [Nombre del integrante 2] *(completa aquí tu equipo)*
+- **Problemática social que resuelve:** Quienes cuidan a adultos mayores o familiares dependientes enfrentan rutinas fragmentadas, horarios exigentes, olvidos y riesgo de sobrecarga física o emocional. **CuidarEnCasa** centraliza el seguimiento diario y apoya la organización del cuidado con recomendaciones de prevención de fatiga.
+- **Módulos y funcionalidades completados hasta el momento:**
+  - **Arquitectura y navegación (`src/app/_layout.tsx`, `src/app/index.tsx`):** Estructura modular en Expo Router con archivos acotados ($\le 128$ líneas).
+  - **Esquema y validación (`src/utils/esquemaRutina.ts`, `src/components/FormularioRutina.tsx`):** Registro de rutinas por familiar, actividad, franja horaria (`Mañana`, `Tarde`, `Noche`) y prioridad (`Alta`, `Media`, `Baja`) usando React Hook Forms y Zod.
+  - **Gestión de estado y checklist (`src/hooks/useCuidarEnCasa.tsx`, `src/components/ListaPendientes.tsx`, `src/components/HeaderCuidado.tsx`):** Alta, marcado de completadas, eliminación y contador de pendientes.
+  - **Servicio de IA (`src/utils/geminiServicio.ts`, `src/components/TarjetaCronograma.tsx`):** Generación de cronograma, resumen clave y alerta de sobrecarga con `@google/genai` y respaldo local automático.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Ejecución rápida
+1. Instala dependencias y crea `.env` en la raíz con `EXPO_PUBLIC_GEMINI_API_KEY=...`.
+2. Inicia el servidor de desarrollo (por ejemplo, `npx expo start --tunnel ngrok` o `npx expo start`).

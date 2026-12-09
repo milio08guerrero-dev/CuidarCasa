@@ -1,9 +1,10 @@
-import { SafeAreaView, ScrollView, Text, View } from 'react-native';
-import { FormularioRutina } from '../components/FormularioRutina';
-import { HeaderCuidado } from '../components/HeaderCuidado';
-import { ListaPendientes } from '../components/ListaPendientes';
-import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import React from 'react';
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useCuidarEnCasa } from '../hooks/useCuidarEnCasa';
+import { HeaderCuidado } from '../components/HeaderCuidado';
+import { FormularioRutina } from '../components/FormularioRutina';
+import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import { ListaPendientes } from '../components/ListaPendientes';
 
 export default function CuidarEnCasaScreen() {
   const {
@@ -19,8 +20,8 @@ export default function CuidarEnCasaScreen() {
   } = useCuidarEnCasa();
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-100">
-      <ScrollView className="flex-1 px-4 pt-4" contentContainerStyle={{ paddingBottom: 36 }}>
+    <SafeAreaView style={s.safe}>
+      <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 36 }}>
         <HeaderCuidado
           total={tareas.length}
           pendientes={pendientes}
@@ -29,17 +30,15 @@ export default function CuidarEnCasaScreen() {
         />
 
         {errorIA && (
-          <View className="bg-red-50 border border-red-300 rounded-xl p-3 mb-3">
-            <Text className="text-red-700 text-xs font-semibold">{errorIA}</Text>
+          <View style={s.errorBox}>
+            <Text style={s.errorText}>{errorIA}</Text>
           </View>
         )}
 
         <TarjetaCronograma plan={planIA} />
         <FormularioRutina onAgregar={agregarTarea} />
 
-        <Text className="text-slate-800 font-bold text-base mb-2">
-          Rutinas del Día ({tareas.length})
-        </Text>
+        <Text style={s.sectionTitle}>Rutinas del Día ({tareas.length})</Text>
         <ListaPendientes
           tareas={tareas}
           onToggle={alternarCompletada}
@@ -49,3 +48,18 @@ export default function CuidarEnCasaScreen() {
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: '#F1F5F9' },
+  scroll: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
+  errorBox: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
+  sectionTitle: { color: '#1E293B', fontWeight: '700', fontSize: 16, marginBottom: 8 },
+});
