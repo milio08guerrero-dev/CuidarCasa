@@ -2,7 +2,7 @@
 
 ## Ficha del proyecto
 - **Nombre de la app:** CuidarEnCasa
-- **Integrantes:** [Nombre del integrante 1], [Nombre del integrante 2] *(completa aquí tu equipo)*
+- **Integrantes:** Emilio Guerrero y José Riera
 - **Problemática social que resuelve:** Quienes cuidan a adultos mayores o familiares dependientes enfrentan rutinas fragmentadas, horarios exigentes, olvidos y riesgo de sobrecarga física o emocional. **CuidarEnCasa** centraliza el seguimiento diario y apoya la organización del cuidado con recomendaciones de prevención de fatiga.
 - **Módulos y funcionalidades completados hasta el momento:**
   - **Arquitectura y navegación (`src/app/_layout.tsx`, `src/app/index.tsx`):** Estructura modular en Expo Router con archivos acotados ($\le 128$ líneas).
