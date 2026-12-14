@@ -141,85 +141,98 @@ export default function RootLayout() {
 ## File: src/hooks/useCuidarEnCasa.tsx
 ````typescript
 import { useState } from 'react';
-import { PlanIA, RutinaFormValues, TareaCuidado } from '../utils/esquemaRutina';
+import {
+  PlanCronogramaIA,
+  RutinaFormValues,
+  TareaCuidado,
+} from '../utils/esquemaRutina';
 import { generarPlanCuidadoIA } from '../utils/geminiServicio';
 
-const TAREAS_INICIALES: TareaCuidado[] = [
-  {
-    id: '1',
-    paciente: 'Abuela Rosa',
-    actividad: 'Control de presión y desayuno ligero',
-    franja: 'Mañana',
-    prioridad: 'Alta',
-    notas: 'Antes de las 9:00 AM',
-    completada: false,
-  },
-  {
-    id: '2',
-    paciente: 'Abuela Rosa',
-    actividad: 'Caminata asistida de 15 minutos',
-    franja: 'Tarde',
-    prioridad: 'Media',
-    notas: 'En el patio con sombra',
-    completada: false,
-  },
-];
-
 export function useCuidarEnCasa() {
-  const [tareas, setTareas] = useState<TareaCuidado[]>(TAREAS_INICIALES);
-  const [planIA, setPlanIA] = useState<PlanIA | null>(null);
+  const [tareas, setTareas] = useState<TareaCuidado[]>([]);
+  const [planIA, setPlanIA] = useState<PlanCronogramaIA | null>(null);
   const [cargandoIA, setCargandoIA] = useState(false);
-  const [errorIA, setErrorIA] = useState<string | null>(null);
 
-  const agregarTarea = (datos: RutinaFormValues) => {
+  const agregarRutina = (
+    datosOrPaciente: RutinaFormValues | string,
+    actividadArg?: string,
+    franjaArg?: string,
+    prioridadArg?: string
+  ) => {
+    const esObjeto =
+      typeof datosOrPaciente === 'object' && datosOrPaciente !== null;
+
+    const paciente = esObjeto
+      ? datosOrPaciente.paciente ||
+        datosOrPaciente.familiar ||
+        datosOrPaciente.nombreFamiliar ||
+        'Adulto mayor'
+      : datosOrPaciente || 'Adulto mayor';
+
+    const actividad = esObjeto
+      ? datosOrPaciente.actividad
+      : actividadArg || '';
+
+    const franja = esObjeto
+      ? datosOrPaciente.franja
+      : franjaArg || 'Mañana';
+
+    const prioridad = esObjeto
+      ? datosOrPaciente.prioridad
+      : prioridadArg || 'Alta';
+
+    const notas = esObjeto ? datosOrPaciente.notas : undefined;
+
+    if (!actividad.trim()) return;
+
     const nueva: TareaCuidado = {
-      ...datos,
-      id: Date.now().toString(),
-      notas: datos.notas ?? '',
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      paciente: paciente.trim() || 'Adulto mayor',
+      actividad: actividad.trim(),
+      franja,
+      prioridad,
+      notas: notas?.trim() || undefined,
       completada: false,
     };
-    setTareas((prev) => [nueva, ...prev]);
+
+    setTareas((prev) => [...prev, nueva]);
   };
 
-  const alternarCompletada = (id: string) => {
+  const alternarRutina = (id: string) => {
     setTareas((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completada: !t.completada } : t))
+      prev.map((item) =>
+        item.id === id ? { ...item, completada: !item.completada } : item
+      )
     );
   };
 
-  const eliminarTarea = (id: string) => {
-    setTareas((prev) => prev.filter((t) => t.id !== id));
+  const eliminarRutina = (id: string) => {
+    setTareas((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const optimizarConIA = async () => {
-    if (tareas.length === 0) {
-      setErrorIA('Agrega al menos una rutina antes de generar el plan.');
-      return;
-    }
-    setErrorIA(null);
+  const generarCronogramaIA = async () => {
     setCargandoIA(true);
     try {
       const resultado = await generarPlanCuidadoIA(tareas);
       setPlanIA(resultado);
-    } catch {
-      setErrorIA('No se pudo conectar con Gemini. Revisa tu API Key.');
     } finally {
       setCargandoIA(false);
     }
   };
 
-  const pendientes = tareas.filter((t) => !t.completada).length;
+  const totalPendientes = tareas.filter((t) => !t.completada).length;
 
   return {
     tareas,
-    pendientes,
+    rutinas: tareas,
+    totalPendientes,
+    totalTareas: tareas.length,
     planIA,
     cargandoIA,
-    errorIA,
-    agregarTarea,
-    alternarCompletada,
-    eliminarTarea,
-    optimizarConIA,
+    agregarRutina,
+    alternarRutina,
+    eliminarRutina,
+    generarCronogramaIA,
   };
 }
 ````
@@ -228,22 +241,42 @@ export function useCuidarEnCasa() {
 ````typescript
 import { z } from 'zod';
 
+export type FranjaHoraria = 'Mañana' | 'Tarde' | 'Noche';
+export type PrioridadCuidado = 'Alta' | 'Media' | 'Baja';
+
 export const rutinaSchema = z.object({
-  paciente: z.string().min(2, 'Ingresa el nombre del familiar'),
-  actividad: z.string().min(3, 'Describe la actividad o cuidado'),
+  paciente: z.string().trim().optional(),
+  familiar: z.string().trim().optional(),
+  nombreFamiliar: z.string().trim().optional(),
+  actividad: z.string().trim().min(1, 'La actividad es obligatoria'),
   franja: z.enum(['Mañana', 'Tarde', 'Noche']),
   prioridad: z.enum(['Alta', 'Media', 'Baja']),
-  notas: z.string().optional(),
+  notas: z.string().trim().optional(),
 });
 
-export type RutinaFormValues = z.infer<typeof rutinaSchema>;
+export interface RutinaFormValues {
+  paciente?: string;
+  familiar?: string;
+  nombreFamiliar?: string;
+  actividad: string;
+  franja: FranjaHoraria;
+  prioridad: PrioridadCuidado;
+  notas?: string;
+}
 
-export interface TareaCuidado extends RutinaFormValues {
+export interface TareaCuidado {
   id: string;
+  paciente: string;
+  actividad: string;
+  franja: FranjaHoraria | string;
+  prioridad: PrioridadCuidado | string;
+  notas?: string;
   completada: boolean;
 }
 
-export interface PlanIA {
+export type RutinaCuidado = TareaCuidado;
+
+export interface PlanCronogramaIA {
   cronograma: string[];
   alertaSobrecarga: string;
   resumenClave: string;
@@ -439,129 +472,189 @@ SOFTWARE.
 
 ## File: src/app/index.tsx
 ````typescript
-import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useCuidarEnCasa } from '../hooks/useCuidarEnCasa';
-import { HeaderCuidado } from '../components/HeaderCuidado';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { FormularioRutina } from '../components/FormularioRutina';
-import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import { HeaderCuidado } from '../components/HeaderCuidado';
 import { ListaPendientes } from '../components/ListaPendientes';
+import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import { useCuidarEnCasa } from '../hooks/useCuidarEnCasa';
 
-export default function CuidarEnCasaScreen() {
+export default function IndexScreen() {
   const {
     tareas,
-    pendientes,
+    totalPendientes,
+    totalTareas,
     planIA,
     cargandoIA,
-    errorIA,
-    agregarTarea,
-    alternarCompletada,
-    eliminarTarea,
-    optimizarConIA,
+    agregarRutina,
+    alternarRutina,
+    eliminarRutina,
+    generarCronogramaIA,
   } = useCuidarEnCasa();
 
   return (
-    <SafeAreaView style={s.safe}>
-      <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 36 }}>
-        <HeaderCuidado
-          total={tareas.length}
-          pendientes={pendientes}
-          cargando={cargandoIA}
-          onOptimizar={optimizarConIA}
-        />
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <HeaderCuidado
+        total={totalTareas}
+        pendientes={totalPendientes}
+        cargando={cargandoIA}
+        onOptimizar={generarCronogramaIA}
+      />
 
-        {errorIA && (
-          <View style={s.errorBox}>
-            <Text style={s.errorText}>{errorIA}</Text>
-          </View>
-        )}
+      {planIA && <TarjetaCronograma plan={planIA} />}
 
-        <TarjetaCronograma plan={planIA} />
-        <FormularioRutina onAgregar={agregarTarea} />
+      <View style={styles.section}>
+        <FormularioRutina onAgregar={agregarRutina} />
+      </View>
 
-        <Text style={s.sectionTitle}>Rutinas del Día ({tareas.length})</Text>
+      <View style={styles.section}>
         <ListaPendientes
           tareas={tareas}
-          onToggle={alternarCompletada}
-          onDelete={eliminarTarea}
+          onToggle={alternarRutina}
+          onDelete={eliminarRutina}
         />
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </ScrollView>
   );
 }
 
-const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F1F5F9' },
-  scroll: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
   },
-  errorText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
-  sectionTitle: { color: '#1E293B', fontWeight: '700', fontSize: 16, marginBottom: 8 },
+  content: {
+    padding: 16,
+    gap: 16,
+    paddingBottom: 40,
+  },
+  section: {
+    gap: 8,
+  },
 });
 ````
 
 ## File: src/components/FormularioRutina.tsx
 ````typescript
-import React from 'react';
-import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PlusCircle } from 'lucide-react-native';
+import { Controller, SubmitHandler, useForm } from 'react-hook-form';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { RutinaFormValues, rutinaSchema } from '../utils/esquemaRutina';
 
-interface Props { onAgregar: (datos: RutinaFormValues) => void; }
+interface Props {
+  onAgregar: (datos: RutinaFormValues) => void;
+}
+
 const FRANJAS: RutinaFormValues['franja'][] = ['Mañana', 'Tarde', 'Noche'];
 const PRIORIDADES: RutinaFormValues['prioridad'][] = ['Alta', 'Media', 'Baja'];
 
 export function FormularioRutina({ onAgregar }: Props) {
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<RutinaFormValues>({
-    resolver: zodResolver(rutinaSchema),
-    defaultValues: { paciente: '', actividad: '', franja: 'Mañana', prioridad: 'Alta', notas: '' },
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<RutinaFormValues>({
+    resolver: zodResolver(rutinaSchema) as any,
+    defaultValues: {
+      paciente: '',
+      actividad: '',
+      franja: 'Mañana',
+      prioridad: 'Alta',
+      notas: '',
+    },
   });
 
-  const enviar = (data: RutinaFormValues) => {
+  const enviar: SubmitHandler<RutinaFormValues> = (data) => {
     onAgregar(data);
-    reset({ paciente: data.paciente, actividad: '', franja: 'Mañana', prioridad: 'Media', notas: '' });
+    reset({
+      paciente: data.paciente ?? '',
+      actividad: '',
+      franja: 'Mañana',
+      prioridad: 'Media',
+      notas: '',
+    });
   };
 
   return (
     <View style={s.card}>
       <Text style={s.heading}>Nueva Rutina o Cuidado</Text>
-      <Controller control={control} name="paciente" render={({ field: { onChange, value } }) => (
-        <TextInput style={s.input} placeholder="Nombre del familiar (ej. Abuela Rosa)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
-      )} />
+
+      <Controller
+        control={control}
+        name="paciente"
+        render={({ field: { onChange, value } }) => (
+          <TextInput
+            style={s.input}
+            placeholder="Nombre del familiar (ej. Abuela Rosa)"
+            placeholderTextColor="#94A3B8"
+            value={value ?? ''}
+            onChangeText={onChange}
+          />
+        )}
+      />
       {errors.paciente && <Text style={s.err}>{errors.paciente.message}</Text>}
 
-      <Controller control={control} name="actividad" render={({ field: { onChange, value } }) => (
-        <TextInput style={[s.input, { marginTop: 8 }]} placeholder="Actividad (ej. Hidratación, control, paseo)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
-      )} />
+      <Controller
+        control={control}
+        name="actividad"
+        render={({ field: { onChange, value } }) => (
+          <TextInput
+            style={[s.input, { marginTop: 8 }]}
+            placeholder="Actividad (ej. Hidratación, control, paseo)"
+            placeholderTextColor="#94A3B8"
+            value={value ?? ''}
+            onChangeText={onChange}
+          />
+        )}
+      />
       {errors.actividad && <Text style={s.err}>{errors.actividad.message}</Text>}
 
       <Text style={s.label}>Franja horaria</Text>
-      <Controller control={control} name="franja" render={({ field: { onChange, value } }) => (
-        <View style={s.row}>{FRANJAS.map((f) => (
-          <TouchableOpacity key={f} onPress={() => onChange(f)} style={[s.chip, value === f && s.chipTeal]}>
-            <Text style={[s.chipText, value === f && s.chipTextActive]}>{f}</Text>
-          </TouchableOpacity>
-        ))}</View>
-      )} />
+      <Controller
+        control={control}
+        name="franja"
+        render={({ field: { onChange, value } }) => (
+          <View style={s.row}>
+            {FRANJAS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => onChange(f)}
+                style={[s.chip, value === f && s.chipTeal]}
+              >
+                <Text style={[s.chipText, value === f && s.chipTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      />
 
       <Text style={s.label}>Prioridad</Text>
-      <Controller control={control} name="prioridad" render={({ field: { onChange, value } }) => (
-        <View style={[s.row, { marginBottom: 12 }]}>{PRIORIDADES.map((p) => (
-          <TouchableOpacity key={p} onPress={() => onChange(p)} style={[s.chip, value === p && s.chipDark]}>
-            <Text style={[s.chipText, value === p && s.chipTextActive]}>{p}</Text>
-          </TouchableOpacity>
-        ))}</View>
-      )} />
+      <Controller
+        control={control}
+        name="prioridad"
+        render={({ field: { onChange, value } }) => (
+          <View style={[s.row, { marginBottom: 12 }]}>
+            {PRIORIDADES.map((p) => (
+              <TouchableOpacity
+                key={p}
+                onPress={() => onChange(p)}
+                style={[s.chip, value === p && s.chipDark]}
+              >
+                <Text style={[s.chipText, value === p && s.chipTextActive]}>{p}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      />
 
-      <TouchableOpacity onPress={() => handleSubmit(enviar)()} style={s.submit}>
+      <TouchableOpacity
+        onPress={() => {
+          void handleSubmit(enviar)();
+        }}
+        style={s.submit}
+      >
         <PlusCircle size={18} color="#FFFFFF" />
         <Text style={s.submitText}>Agregar al Cronograma</Text>
       </TouchableOpacity>
@@ -775,60 +868,124 @@ const s = StyleSheet.create({
 
 ## File: src/utils/geminiServicio.ts
 ````typescript
-import { GoogleGenAI } from '@google/genai';
-import { PlanIA, TareaCuidado } from './esquemaRutina';
+import { PlanCronogramaIA, TareaCuidado } from './esquemaRutina';
 
-const API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
+const API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY || '';
+const MODELOS = [
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-3.6-flash',
+];
 
-export async function generarPlanCuidadoIA(tareas: TareaCuidado[]): Promise<PlanIA> {
-  if (!API_KEY) return crearPlanRespaldo(tareas);
-
-  const ai = new GoogleGenAI({ apiKey: API_KEY });
-  const listado = tareas
-    .map(
-      (t) =>
-        `- [${t.franja}] ${t.actividad} (Familiar: ${t.paciente}, Prioridad: ${t.prioridad})`
-    )
-    .join('\n');
-
-  const prompt = `Eres un asistente experto en apoyo a cuidadores de adultos mayores.
-Analiza estas rutinas diarias:
-${listado}
-
-Responde SOLO en JSON válido (sin markdown) con este formato exacto:
-{
-  "cronograma": ["08:00 - Actividad ordenada...", "14:00 - ..."],
-  "alertaSobrecarga": "Consejo breve para evitar cansancio del cuidador",
-  "resumenClave": "Resumen en 1 frase de las prioridades críticas de hoy"
-}`;
-
-  try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-      config: { responseMimeType: 'application/json' },
-    });
-
-    const rawText = (response.text ?? '').replace(/```json|```/g, '').trim();
-    if (!rawText) return crearPlanRespaldo(tareas);
-    return JSON.parse(rawText) as PlanIA;
-  } catch {
-    return crearPlanRespaldo(tareas);
-  }
+function obtenerNombrePaciente(tarea: TareaCuidado): string {
+  return tarea.paciente?.trim() ? tarea.paciente.trim() : 'Adulto mayor';
 }
 
-function crearPlanRespaldo(tareas: TareaCuidado[]): PlanIA {
+export function crearPlanRespaldo(tareas: TareaCuidado[]): PlanCronogramaIA {
+  if (tareas.length === 0) {
+    return {
+      cronograma: [
+        '08:30 - Hidratación, control básico y desayuno ligero (Adulto mayor) — Prioridad Alta',
+        '11:00 - Pausa activa de 10 minutos para el cuidador — Prioridad Media',
+        '16:00 - Estimulación cognitiva suave o paseo corto (Adulto mayor) — Prioridad Media',
+      ],
+      alertaSobrecarga:
+        'Organiza bloques cortos de atención y agenda descansos fijos para prevenir agotamiento.',
+      resumenClave: 'Sugerencias iniciales generadas sin rutinas previas registradas.',
+    };
+  }
+
   const altas = tareas.filter((t) => t.prioridad === 'Alta').length;
+  const cronograma = tareas.map((t) => {
+    const hora =
+      t.franja === 'Mañana' ? '08:30' : t.franja === 'Tarde' ? '15:00' : '19:30';
+    return `${hora} - ${t.actividad} (${obtenerNombrePaciente(t)}) — Prioridad ${t.prioridad}`;
+  });
+
   return {
-    cronograma: tareas.map(
-      (t) => `${t.franja}: ${t.actividad} (${t.paciente}) — Prioridad ${t.prioridad}`
-    ),
+    cronograma,
     alertaSobrecarga:
-      altas >= 3
-        ? 'Tienes varias tareas de alta prioridad hoy. Reserva 15 minutos de pausa entre franjas.'
+      altas >= 2
+        ? 'Tienes varias tareas de prioridad alta: alterna actividades físicas con pausas de 10 minutos.'
         : 'Carga equilibrada. Mantén hidratación y pausas breves durante la tarde.',
     resumenClave: `Total: ${tareas.length} rutinas activas (${altas} de prioridad alta).`,
   };
+}
+
+export async function generarPlanCuidadoIA(
+  tareas: TareaCuidado[]
+): Promise<PlanCronogramaIA> {
+  const semilla = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+
+  const listado =
+    tareas.length > 0
+      ? tareas
+          .map(
+            (t) =>
+              `- [${t.franja}] ${t.actividad} (${obtenerNombrePaciente(t)}) - Prioridad: ${t.prioridad}`
+          )
+          .join('\n')
+      : 'No hay rutinas registradas todavía.';
+
+  const prompt = `Eres un asistente experto en apoyo a cuidadores de adultos mayores.
+Semilla de variación: ${semilla}
+
+Rutinas actuales:
+${listado}
+
+Instrucciones:
+1. Genera un cronograma útil y VARIADO proponiendo nuevas rutinas (hidratación, estimulación cognitiva, movilidad suave, descanso del cuidador).
+2. Si ya hay rutinas registradas, inclúyelas ordenadas y AGREGA al menos 2 rutinas nuevas complementarias.
+3. Si no hay rutinas registradas, propón al menos 3 rutinas nuevas variadas para el día.
+4. No repitas siempre la misma rutina ni devuelvas un arreglo vacío.
+
+Responde SOLO en JSON válido (sin markdown) con este formato exacto:
+{
+  "cronograma": ["08:00 - Actividad o nueva rutina...", "11:00 - ..."],
+  "alertaSobrecarga": "Consejo breve para evitar cansancio del cuidador",
+  "resumenClave": "Resumen en 1 frase de las prioridades y nuevas rutinas propuestas"
+}`;
+
+  for (const modelo of MODELOS) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': API_KEY,
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.9,
+            },
+          }),
+        }
+      );
+
+      if (!response.ok) {
+        console.warn(
+          `Modelo ${modelo} respondió ${response.status}, probando siguiente...`
+        );
+        continue;
+      }
+
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      const cleanText = rawText.replace(/```json|```/g, '').trim();
+
+      if (cleanText) {
+        return JSON.parse(cleanText) as PlanCronogramaIA;
+      }
+    } catch (error) {
+      console.warn(`Fallo de red en ${modelo}:`, error);
+    }
+  }
+
+  return crearPlanRespaldo(tareas);
 }
 ````
 

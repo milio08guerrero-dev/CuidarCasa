@@ -1,82 +1,95 @@
 import { useState } from 'react';
-import { PlanIA, RutinaFormValues, TareaCuidado } from '../utils/esquemaRutina';
+import {
+  PlanCronogramaIA,
+  RutinaFormValues,
+  TareaCuidado,
+} from '../utils/esquemaRutina';
 import { generarPlanCuidadoIA } from '../utils/geminiServicio';
 
-const TAREAS_INICIALES: TareaCuidado[] = [
-  {
-    id: '1',
-    paciente: 'Abuela Rosa',
-    actividad: 'Control de presión y desayuno ligero',
-    franja: 'Mañana',
-    prioridad: 'Alta',
-    notas: 'Antes de las 9:00 AM',
-    completada: false,
-  },
-  {
-    id: '2',
-    paciente: 'Abuela Rosa',
-    actividad: 'Caminata asistida de 15 minutos',
-    franja: 'Tarde',
-    prioridad: 'Media',
-    notas: 'En el patio con sombra',
-    completada: false,
-  },
-];
-
 export function useCuidarEnCasa() {
-  const [tareas, setTareas] = useState<TareaCuidado[]>(TAREAS_INICIALES);
-  const [planIA, setPlanIA] = useState<PlanIA | null>(null);
+  const [tareas, setTareas] = useState<TareaCuidado[]>([]);
+  const [planIA, setPlanIA] = useState<PlanCronogramaIA | null>(null);
   const [cargandoIA, setCargandoIA] = useState(false);
-  const [errorIA, setErrorIA] = useState<string | null>(null);
 
-  const agregarTarea = (datos: RutinaFormValues) => {
+  const agregarRutina = (
+    datosOrPaciente: RutinaFormValues | string,
+    actividadArg?: string,
+    franjaArg?: string,
+    prioridadArg?: string
+  ) => {
+    const esObjeto =
+      typeof datosOrPaciente === 'object' && datosOrPaciente !== null;
+
+    const paciente = esObjeto
+      ? datosOrPaciente.paciente ||
+        datosOrPaciente.familiar ||
+        datosOrPaciente.nombreFamiliar ||
+        'Adulto mayor'
+      : datosOrPaciente || 'Adulto mayor';
+
+    const actividad = esObjeto
+      ? datosOrPaciente.actividad
+      : actividadArg || '';
+
+    const franja = esObjeto
+      ? datosOrPaciente.franja
+      : franjaArg || 'Mañana';
+
+    const prioridad = esObjeto
+      ? datosOrPaciente.prioridad
+      : prioridadArg || 'Alta';
+
+    const notas = esObjeto ? datosOrPaciente.notas : undefined;
+
+    if (!actividad.trim()) return;
+
     const nueva: TareaCuidado = {
-      ...datos,
-      id: Date.now().toString(),
-      notas: datos.notas ?? '',
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      paciente: paciente.trim() || 'Adulto mayor',
+      actividad: actividad.trim(),
+      franja,
+      prioridad,
+      notas: notas?.trim() || undefined,
       completada: false,
     };
-    setTareas((prev) => [nueva, ...prev]);
+
+    setTareas((prev) => [...prev, nueva]);
   };
 
-  const alternarCompletada = (id: string) => {
+  const alternarRutina = (id: string) => {
     setTareas((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completada: !t.completada } : t))
+      prev.map((item) =>
+        item.id === id ? { ...item, completada: !item.completada } : item
+      )
     );
   };
 
-  const eliminarTarea = (id: string) => {
-    setTareas((prev) => prev.filter((t) => t.id !== id));
+  const eliminarRutina = (id: string) => {
+    setTareas((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const optimizarConIA = async () => {
-    if (tareas.length === 0) {
-      setErrorIA('Agrega al menos una rutina antes de generar el plan.');
-      return;
-    }
-    setErrorIA(null);
+  const generarCronogramaIA = async () => {
     setCargandoIA(true);
     try {
       const resultado = await generarPlanCuidadoIA(tareas);
       setPlanIA(resultado);
-    } catch {
-      setErrorIA('No se pudo conectar con Gemini. Revisa tu API Key.');
     } finally {
       setCargandoIA(false);
     }
   };
 
-  const pendientes = tareas.filter((t) => !t.completada).length;
+  const totalPendientes = tareas.filter((t) => !t.completada).length;
 
   return {
     tareas,
-    pendientes,
+    rutinas: tareas,
+    totalPendientes,
+    totalTareas: tareas.length,
     planIA,
     cargandoIA,
-    errorIA,
-    agregarTarea,
-    alternarCompletada,
-    eliminarTarea,
-    optimizarConIA,
+    agregarRutina,
+    alternarRutina,
+    eliminarRutina,
+    generarCronogramaIA,
   };
 }

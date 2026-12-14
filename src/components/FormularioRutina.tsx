@@ -1,57 +1,122 @@
-import React from 'react';
-import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PlusCircle } from 'lucide-react-native';
+import { Controller, SubmitHandler, useForm } from 'react-hook-form';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { RutinaFormValues, rutinaSchema } from '../utils/esquemaRutina';
 
-interface Props { onAgregar: (datos: RutinaFormValues) => void; }
+interface Props {
+  onAgregar: (datos: RutinaFormValues) => void;
+}
+
 const FRANJAS: RutinaFormValues['franja'][] = ['Mañana', 'Tarde', 'Noche'];
 const PRIORIDADES: RutinaFormValues['prioridad'][] = ['Alta', 'Media', 'Baja'];
 
 export function FormularioRutina({ onAgregar }: Props) {
-  const { control, handleSubmit, reset, formState: { errors } } = useForm<RutinaFormValues>({
-    resolver: zodResolver(rutinaSchema),
-    defaultValues: { paciente: '', actividad: '', franja: 'Mañana', prioridad: 'Alta', notas: '' },
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<RutinaFormValues>({
+    resolver: zodResolver(rutinaSchema) as any,
+    defaultValues: {
+      paciente: '',
+      actividad: '',
+      franja: 'Mañana',
+      prioridad: 'Alta',
+      notas: '',
+    },
   });
 
-  const enviar = (data: RutinaFormValues) => {
+  const enviar: SubmitHandler<RutinaFormValues> = (data) => {
     onAgregar(data);
-    reset({ paciente: data.paciente, actividad: '', franja: 'Mañana', prioridad: 'Media', notas: '' });
+    reset({
+      paciente: data.paciente ?? '',
+      actividad: '',
+      franja: 'Mañana',
+      prioridad: 'Media',
+      notas: '',
+    });
   };
 
   return (
     <View style={s.card}>
       <Text style={s.heading}>Nueva Rutina o Cuidado</Text>
-      <Controller control={control} name="paciente" render={({ field: { onChange, value } }) => (
-        <TextInput style={s.input} placeholder="Nombre del familiar (ej. Abuela Rosa)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
-      )} />
+
+      <Controller
+        control={control}
+        name="paciente"
+        render={({ field: { onChange, value } }) => (
+          <TextInput
+            style={s.input}
+            placeholder="Nombre del familiar (ej. Abuela Rosa)"
+            placeholderTextColor="#94A3B8"
+            value={value ?? ''}
+            onChangeText={onChange}
+          />
+        )}
+      />
       {errors.paciente && <Text style={s.err}>{errors.paciente.message}</Text>}
 
-      <Controller control={control} name="actividad" render={({ field: { onChange, value } }) => (
-        <TextInput style={[s.input, { marginTop: 8 }]} placeholder="Actividad (ej. Hidratación, control, paseo)" placeholderTextColor="#94A3B8" value={value ?? ''} onChangeText={onChange} />
-      )} />
+      <Controller
+        control={control}
+        name="actividad"
+        render={({ field: { onChange, value } }) => (
+          <TextInput
+            style={[s.input, { marginTop: 8 }]}
+            placeholder="Actividad (ej. Hidratación, control, paseo)"
+            placeholderTextColor="#94A3B8"
+            value={value ?? ''}
+            onChangeText={onChange}
+          />
+        )}
+      />
       {errors.actividad && <Text style={s.err}>{errors.actividad.message}</Text>}
 
       <Text style={s.label}>Franja horaria</Text>
-      <Controller control={control} name="franja" render={({ field: { onChange, value } }) => (
-        <View style={s.row}>{FRANJAS.map((f) => (
-          <TouchableOpacity key={f} onPress={() => onChange(f)} style={[s.chip, value === f && s.chipTeal]}>
-            <Text style={[s.chipText, value === f && s.chipTextActive]}>{f}</Text>
-          </TouchableOpacity>
-        ))}</View>
-      )} />
+      <Controller
+        control={control}
+        name="franja"
+        render={({ field: { onChange, value } }) => (
+          <View style={s.row}>
+            {FRANJAS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => onChange(f)}
+                style={[s.chip, value === f && s.chipTeal]}
+              >
+                <Text style={[s.chipText, value === f && s.chipTextActive]}>{f}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      />
 
       <Text style={s.label}>Prioridad</Text>
-      <Controller control={control} name="prioridad" render={({ field: { onChange, value } }) => (
-        <View style={[s.row, { marginBottom: 12 }]}>{PRIORIDADES.map((p) => (
-          <TouchableOpacity key={p} onPress={() => onChange(p)} style={[s.chip, value === p && s.chipDark]}>
-            <Text style={[s.chipText, value === p && s.chipTextActive]}>{p}</Text>
-          </TouchableOpacity>
-        ))}</View>
-      )} />
+      <Controller
+        control={control}
+        name="prioridad"
+        render={({ field: { onChange, value } }) => (
+          <View style={[s.row, { marginBottom: 12 }]}>
+            {PRIORIDADES.map((p) => (
+              <TouchableOpacity
+                key={p}
+                onPress={() => onChange(p)}
+                style={[s.chip, value === p && s.chipDark]}
+              >
+                <Text style={[s.chipText, value === p && s.chipTextActive]}>{p}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      />
 
-      <TouchableOpacity onPress={() => handleSubmit(enviar)()} style={s.submit}>
+      <TouchableOpacity
+        onPress={() => {
+          void handleSubmit(enviar)();
+        }}
+        style={s.submit}
+      >
         <PlusCircle size={18} color="#FFFFFF" />
         <Text style={s.submitText}>Agregar al Cronograma</Text>
       </TouchableOpacity>

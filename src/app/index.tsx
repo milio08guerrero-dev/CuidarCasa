@@ -1,65 +1,60 @@
-import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useCuidarEnCasa } from '../hooks/useCuidarEnCasa';
-import { HeaderCuidado } from '../components/HeaderCuidado';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { FormularioRutina } from '../components/FormularioRutina';
-import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import { HeaderCuidado } from '../components/HeaderCuidado';
 import { ListaPendientes } from '../components/ListaPendientes';
+import { TarjetaCronograma } from '../components/TarjetaCronograma';
+import { useCuidarEnCasa } from '../hooks/useCuidarEnCasa';
 
-export default function CuidarEnCasaScreen() {
+export default function IndexScreen() {
   const {
     tareas,
-    pendientes,
+    totalPendientes,
+    totalTareas,
     planIA,
     cargandoIA,
-    errorIA,
-    agregarTarea,
-    alternarCompletada,
-    eliminarTarea,
-    optimizarConIA,
+    agregarRutina,
+    alternarRutina,
+    eliminarRutina,
+    generarCronogramaIA,
   } = useCuidarEnCasa();
 
   return (
-    <SafeAreaView style={s.safe}>
-      <ScrollView style={s.scroll} contentContainerStyle={{ paddingBottom: 36 }}>
-        <HeaderCuidado
-          total={tareas.length}
-          pendientes={pendientes}
-          cargando={cargandoIA}
-          onOptimizar={optimizarConIA}
-        />
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <HeaderCuidado
+        total={totalTareas}
+        pendientes={totalPendientes}
+        cargando={cargandoIA}
+        onOptimizar={generarCronogramaIA}
+      />
 
-        {errorIA && (
-          <View style={s.errorBox}>
-            <Text style={s.errorText}>{errorIA}</Text>
-          </View>
-        )}
+      {planIA && <TarjetaCronograma plan={planIA} />}
 
-        <TarjetaCronograma plan={planIA} />
-        <FormularioRutina onAgregar={agregarTarea} />
+      <View style={styles.section}>
+        <FormularioRutina onAgregar={agregarRutina} />
+      </View>
 
-        <Text style={s.sectionTitle}>Rutinas del Día ({tareas.length})</Text>
+      <View style={styles.section}>
         <ListaPendientes
           tareas={tareas}
-          onToggle={alternarCompletada}
-          onDelete={eliminarTarea}
+          onToggle={alternarRutina}
+          onDelete={eliminarRutina}
         />
-      </ScrollView>
-    </SafeAreaView>
+      </View>
+    </ScrollView>
   );
 }
 
-const s = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F1F5F9' },
-  scroll: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
   },
-  errorText: { color: '#B91C1C', fontSize: 12, fontWeight: '600' },
-  sectionTitle: { color: '#1E293B', fontWeight: '700', fontSize: 16, marginBottom: 8 },
+  content: {
+    padding: 16,
+    gap: 16,
+    paddingBottom: 40,
+  },
+  section: {
+    gap: 8,
+  },
 });
