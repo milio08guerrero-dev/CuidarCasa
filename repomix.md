@@ -138,6 +138,305 @@ export default function RootLayout() {
 }
 ````
 
+## File: src/hooks/useCuidarEnCasa.tsx
+````typescript
+import { useState } from 'react';
+import { PlanIA, RutinaFormValues, TareaCuidado } from '../utils/esquemaRutina';
+import { generarPlanCuidadoIA } from '../utils/geminiServicio';
+
+const TAREAS_INICIALES: TareaCuidado[] = [
+  {
+    id: '1',
+    paciente: 'Abuela Rosa',
+    actividad: 'Control de presión y desayuno ligero',
+    franja: 'Mañana',
+    prioridad: 'Alta',
+    notas: 'Antes de las 9:00 AM',
+    completada: false,
+  },
+  {
+    id: '2',
+    paciente: 'Abuela Rosa',
+    actividad: 'Caminata asistida de 15 minutos',
+    franja: 'Tarde',
+    prioridad: 'Media',
+    notas: 'En el patio con sombra',
+    completada: false,
+  },
+];
+
+export function useCuidarEnCasa() {
+  const [tareas, setTareas] = useState<TareaCuidado[]>(TAREAS_INICIALES);
+  const [planIA, setPlanIA] = useState<PlanIA | null>(null);
+  const [cargandoIA, setCargandoIA] = useState(false);
+  const [errorIA, setErrorIA] = useState<string | null>(null);
+
+  const agregarTarea = (datos: RutinaFormValues) => {
+    const nueva: TareaCuidado = {
+      ...datos,
+      id: Date.now().toString(),
+      notas: datos.notas ?? '',
+      completada: false,
+    };
+    setTareas((prev) => [nueva, ...prev]);
+  };
+
+  const alternarCompletada = (id: string) => {
+    setTareas((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, completada: !t.completada } : t))
+    );
+  };
+
+  const eliminarTarea = (id: string) => {
+    setTareas((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const optimizarConIA = async () => {
+    if (tareas.length === 0) {
+      setErrorIA('Agrega al menos una rutina antes de generar el plan.');
+      return;
+    }
+    setErrorIA(null);
+    setCargandoIA(true);
+    try {
+      const resultado = await generarPlanCuidadoIA(tareas);
+      setPlanIA(resultado);
+    } catch {
+      setErrorIA('No se pudo conectar con Gemini. Revisa tu API Key.');
+    } finally {
+      setCargandoIA(false);
+    }
+  };
+
+  const pendientes = tareas.filter((t) => !t.completada).length;
+
+  return {
+    tareas,
+    pendientes,
+    planIA,
+    cargandoIA,
+    errorIA,
+    agregarTarea,
+    alternarCompletada,
+    eliminarTarea,
+    optimizarConIA,
+  };
+}
+````
+
+## File: src/utils/esquemaRutina.ts
+````typescript
+import { z } from 'zod';
+
+export const rutinaSchema = z.object({
+  paciente: z.string().min(2, 'Ingresa el nombre del familiar'),
+  actividad: z.string().min(3, 'Describe la actividad o cuidado'),
+  franja: z.enum(['Mañana', 'Tarde', 'Noche']),
+  prioridad: z.enum(['Alta', 'Media', 'Baja']),
+  notas: z.string().optional(),
+});
+
+export type RutinaFormValues = z.infer<typeof rutinaSchema>;
+
+export interface TareaCuidado extends RutinaFormValues {
+  id: string;
+  completada: boolean;
+}
+
+export interface PlanIA {
+  cronograma: string[];
+  alertaSobrecarga: string;
+  resumenClave: string;
+}
+````
+
+## File: .gitignore
+````
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+.env
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# generated native folders
+/ios
+/android
+````
+
+## File: AGENTS.md
+````markdown
+This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+
+## Expo has changed — do not trust your training data
+
+Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+
+1. Read the major version of the `expo` package in `package.json`.
+2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
+3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+
+## Commands
+
+Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+
+```bash
+npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
+npx expo start              # start the dev server
+npx expo lint               # lint
+npx tsc --noEmit            # typecheck
+npx expo-doctor             # diagnose dependency and config issues
+npx expo install --fix      # fix incompatible package versions
+```
+
+Run lint and typecheck before declaring any task done.
+
+## Navigation & Routing
+
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
+- Docs: https://docs.expo.dev/router/introduction.md
+
+## Building with EAS
+
+Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
+Docs: https://docs.expo.dev/eas/index.md
+
+## Rules
+
+- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
+- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
+- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+````
+
+## File: app.json
+````json
+{
+  "expo": {
+    "name": "CuidarCasa",
+    "slug": "CuidarCasa",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "cuidarcasa",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#208AEF",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
+````
+
+## File: LICENSE
+````
+The MIT License (MIT)
+
+Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+````
+
+## File: tsconfig.json
+````json
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/assets/*": [
+        "./assets/*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ]
+}
+````
+
 ## File: src/app/index.tsx
 ````typescript
 import React from 'react';
@@ -474,118 +773,6 @@ const s = StyleSheet.create({
 });
 ````
 
-## File: src/hooks/useCuidarEnCasa.tsx
-````typescript
-import { useState } from 'react';
-import { PlanIA, RutinaFormValues, TareaCuidado } from '../utils/esquemaRutina';
-import { generarPlanCuidadoIA } from '../utils/geminiServicio';
-
-const TAREAS_INICIALES: TareaCuidado[] = [
-  {
-    id: '1',
-    paciente: 'Abuela Rosa',
-    actividad: 'Control de presión y desayuno ligero',
-    franja: 'Mañana',
-    prioridad: 'Alta',
-    notas: 'Antes de las 9:00 AM',
-    completada: false,
-  },
-  {
-    id: '2',
-    paciente: 'Abuela Rosa',
-    actividad: 'Caminata asistida de 15 minutos',
-    franja: 'Tarde',
-    prioridad: 'Media',
-    notas: 'En el patio con sombra',
-    completada: false,
-  },
-];
-
-export function useCuidarEnCasa() {
-  const [tareas, setTareas] = useState<TareaCuidado[]>(TAREAS_INICIALES);
-  const [planIA, setPlanIA] = useState<PlanIA | null>(null);
-  const [cargandoIA, setCargandoIA] = useState(false);
-  const [errorIA, setErrorIA] = useState<string | null>(null);
-
-  const agregarTarea = (datos: RutinaFormValues) => {
-    const nueva: TareaCuidado = {
-      ...datos,
-      id: Date.now().toString(),
-      notas: datos.notas ?? '',
-      completada: false,
-    };
-    setTareas((prev) => [nueva, ...prev]);
-  };
-
-  const alternarCompletada = (id: string) => {
-    setTareas((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, completada: !t.completada } : t))
-    );
-  };
-
-  const eliminarTarea = (id: string) => {
-    setTareas((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  const optimizarConIA = async () => {
-    if (tareas.length === 0) {
-      setErrorIA('Agrega al menos una rutina antes de generar el plan.');
-      return;
-    }
-    setErrorIA(null);
-    setCargandoIA(true);
-    try {
-      const resultado = await generarPlanCuidadoIA(tareas);
-      setPlanIA(resultado);
-    } catch {
-      setErrorIA('No se pudo conectar con Gemini. Revisa tu API Key.');
-    } finally {
-      setCargandoIA(false);
-    }
-  };
-
-  const pendientes = tareas.filter((t) => !t.completada).length;
-
-  return {
-    tareas,
-    pendientes,
-    planIA,
-    cargandoIA,
-    errorIA,
-    agregarTarea,
-    alternarCompletada,
-    eliminarTarea,
-    optimizarConIA,
-  };
-}
-````
-
-## File: src/utils/esquemaRutina.ts
-````typescript
-import { z } from 'zod';
-
-export const rutinaSchema = z.object({
-  paciente: z.string().min(2, 'Ingresa el nombre del familiar'),
-  actividad: z.string().min(3, 'Describe la actividad o cuidado'),
-  franja: z.enum(['Mañana', 'Tarde', 'Noche']),
-  prioridad: z.enum(['Alta', 'Media', 'Baja']),
-  notas: z.string().optional(),
-});
-
-export type RutinaFormValues = z.infer<typeof rutinaSchema>;
-
-export interface TareaCuidado extends RutinaFormValues {
-  id: string;
-  completada: boolean;
-}
-
-export interface PlanIA {
-  cronograma: string[];
-  alertaSobrecarga: string;
-  resumenClave: string;
-}
-````
-
 ## File: src/utils/geminiServicio.ts
 ````typescript
 import { GoogleGenAI } from '@google/genai';
@@ -645,169 +832,6 @@ function crearPlanRespaldo(tareas: TareaCuidado[]): PlanIA {
 }
 ````
 
-## File: .gitignore
-````
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-.env
-# dependencies
-node_modules/
-
-# Expo
-.expo/
-dist/
-web-build/
-expo-env.d.ts
-
-# Native
-.kotlin/
-*.orig.*
-*.jks
-*.p8
-*.p12
-*.key
-*.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macOS
-.DS_Store
-*.pem
-
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
-
-example
-
-# generated native folders
-/ios
-/android
-````
-
-## File: AGENTS.md
-````markdown
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
-
-## Expo has changed — do not trust your training data
-
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
-
-## Commands
-
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
-
-Run lint and typecheck before declaring any task done.
-
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
-````
-
-## File: app.json
-````json
-{
-  "expo": {
-    "name": "CuidarCasa",
-    "slug": "CuidarCasa",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "cuidarcasa",
-    "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
-    },
-    "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
-        }
-      ]
-    ],
-    "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
-    }
-  }
-}
-````
-
-## File: LICENSE
-````
-The MIT License (MIT)
-
-Copyright (c) 2015-present 650 Industries, Inc. (aka Expo)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-````
-
 ## File: package.json
 ````json
 {
@@ -860,37 +884,13 @@ SOFTWARE.
 }
 ````
 
-## File: tsconfig.json
-````json
-{
-  "extends": "expo/tsconfig.base",
-  "compilerOptions": {
-    "strict": true,
-    "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "@/assets/*": [
-        "./assets/*"
-      ]
-    }
-  },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".expo/types/**/*.ts",
-    "expo-env.d.ts"
-  ]
-}
-````
-
 ## File: README.md
 ````markdown
 # CuidarEnCasa
 
 ## Ficha del proyecto
 - **Nombre de la app:** CuidarEnCasa
-- **Integrantes:** [Nombre del integrante 1], [Nombre del integrante 2] *(completa aquí tu equipo)*
+- **Integrantes:** Emilio Guerrero y José Riera
 - **Problemática social que resuelve:** Quienes cuidan a adultos mayores o familiares dependientes enfrentan rutinas fragmentadas, horarios exigentes, olvidos y riesgo de sobrecarga física o emocional. **CuidarEnCasa** centraliza el seguimiento diario y apoya la organización del cuidado con recomendaciones de prevención de fatiga.
 - **Módulos y funcionalidades completados hasta el momento:**
   - **Arquitectura y navegación (`src/app/_layout.tsx`, `src/app/index.tsx`):** Estructura modular en Expo Router con archivos acotados ($\le 128$ líneas).
